@@ -1,0 +1,57 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: fluxrag-gateway
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+  datasource:
+    url: jdbc:h2:file:./data/fluxrag;MODE=MySQL;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+fluxrag:
+  queue:
+    type: local
+  cache:
+    type: local
+  python-engine:
+    base-url: ${PYTHON_ENGINE_URL:http://localhost:8001}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 30000
+  storage:
+    upload-dir: ./data/uploads
+  sample-corpus-dir: ../sample-corpus
+  worker:
+    max-retries: 3
+    base-backoff-seconds: 2
+    poll-interval-ms: 1500
+  rate-limit:
+    capacity: 20
+    refill-per-minute: 60

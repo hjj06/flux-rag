@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FluxRAG · 异步文档处理与可评测 RAG 知识库引擎</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --header: #0f172a;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-fg: #166534;
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
+      --info-bg: #dbeafe;
+      --info-fg: #1e40af;
+      --err-bg: #fee2e2;
+      --err-fg: #991b1b;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      padding: 18px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.3px; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: #94a3b8; }
+    .status-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .pill.up { background: rgba(34,197,94,0.2); border-color: rgba(34,197,94,0.45); color: #86efac; }
+    .pill.down { background: rgba(239,68,68,0.25); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+    nav.tabs {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    nav.tabs button {
+      border: none;
+      background: transparent;
+      padding: 14px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+    }
+    nav.tabs button.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    main { max-width: 1180px; margin: 22px auto; padding: 0 20px 40px; }
+    section.panel { display: none; }
+    section.panel.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    label.inline { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    input[type="text"], select, textarea {
+      font: inherit;
+      font-size: 14px;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { width: 100%; min-height: 82px; resize: vertical; }
+    .btn {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: #f8fafc; color: var(--text); border-color: #cbd5e1; }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; padding: 5px 10px; font-size: 12px; }
+    .btn-warn { background: #fffbeb; color: #b45309; border-color: #fde68a; padding: 5px 10px; font-size: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { font-weight: 600; color: var(--muted); background: #f8fafc; white-space: nowrap; }
+    code.mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+    .badge-READY { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge-PENDING, .badge-PARSING, .badge-INDEXING { background: var(--info-bg); color: var(--info-fg); }
+    .badge-RETRY_WAITING, .badge-FAILED { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge-DEAD_LETTER { background: var(--err-bg); color: var(--err-fg); }
+    .toast {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+    }
+    .toast.show { display: block; background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; }
+    .toast.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .answer-box {
+      white-space: pre-wrap;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    .citation-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 10px;
+      background: #fff;
+    }
+    .citation-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
+    .citation-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .citation-snippet { font-size: 13px; color: #334155; margin-top: 8px; white-space: pre-wrap; }
+    .bar-track { background: #e2e8f0; border-radius: 6px; height: 10px; overflow: hidden; min-width: 110px; }
+    .bar-fill { background: linear-gradient(90deg, #3b82f6, #1d4ed8); height: 100%; border-radius: 6px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+    .chip {
+      font-size: 12px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    .chip:hover { background: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>FluxRAG</h1>
+      <p>异步文档处理与可评测混合检索 RAG 知识库引擎 · Java 21 + Python</p>
+    </div>
+    <div class="status-pills">
+      <span class="pill" id="javaStatus">Java Gateway: 检测中</span>
+      <span class="pill" id="pyStatus">Python Engine: 检测中</span>
+      <span class="pill" id="chunkCountPill">Chunks: -</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="active" data-tab="docs">1. 知识库文档</button>
+    <button data-tab="tasks">2. 异步任务 &amp; 死信监控</button>
+    <button data-tab="chat">3. RAG 问答与引用溯源</button>
+    <button data-tab="eval">4. 消融评测台</button>
+  </nav>
+
+  <main>
+    <!-- Tab 1: Documents -->
+    <section id="tab-docs" class="panel active">
+      <div class="card">
+        <h2>上传文档或一键导入示例知识库</h2>
+        <div class="row" style="margin-bottom: 12px;">
+          <label class="inline">租户 ID
+            <input type="text" id="tenantInput" value="default" style="width: 130px;" />
+          </label>
+          <label class="inline">切块策略
+            <select id="strategySelect">
+              <option value="heading" selected>heading（标题结构感知）</option>
+              <option value="fixed">fixed（固定窗口基线）</option>
+            </select>
+          </label>
+          <input type="file" id="fileInput" accept=".md,.txt,.pdf,.docx" />
+          <button class="btn btn-primary" onclick="uploadFile()">上传并异步解析</button>
+          <button class="btn btn-secondary" onclick="seedSample()">一键导入 6 篇示例后端文档</button>
+        </div>
+        <div class="muted">支持 `.md / .txt / .pdf / .docx`；同一租户下相同 `SHA-256` 文件指纹自动幂等去重，不会重复解析入库。</div>
+        <div id="docToast" class="toast"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <h2 style="margin: 0;">已登记文档</h2>
+          <button class="btn btn-secondary" onclick="refreshAll()">刷新列表</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>文件名</th>
+                <th>租户</th>
+                <th>SHA-256 指纹</th>
+                <th>策略</th>
+                <th>分块数</th>
+                <th>状态</th>
+                <th>更新时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="docsTableBody">
+              <tr><td colspan="8" class="muted">暂无文档</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Tasks -->
+    <section id="tab-tasks" class="panel">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <div>
+            <h2 style="margin: 0;">异步解析状态机与死信队列</h2>
+            <div class="muted">流转路径：<code class="mono">PENDING → PARSING → INDEXING → READY</code>，失败自动 <code class="mono">RETRY_WAITING</code>（指数退避），超限进入 <code class="mono">DEAD_LETTER</code> 支持一键重放。</div>
+          </div>
+          <button class="btn btn-secondary" onclick="loadTasks()">立即刷新</button>
+        </div>
+        <div id="taskToast" class="toast"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>文件名</th>
+                <th>租户</th>
+                <th>状态</th>
+                <th>重试次数</th>
+                <th>解析 / 索引耗时</th>
+                <th>错误信息</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="tasksTableBody">
+              <tr><td colspan="7" class="muted">暂无任务记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Chat -->
+    <section id="tab-chat" class="panel">
+      <div class="card">
+        <h2>向知识库提问（带编号引用溯源）</h2>
+        <div class="row" style="margin-bottom: 10px;">
+          <label class="inline">检索模式
+            <select id="retrievalModeSelect">
+              <option value="hybrid" selected>hybrid（BM25 + Vector + RRF 融合）</option>
+              <option value="bm25">bm25（词法检索）</option>
+              <option value="vector">vector（向量检索）</option>
+            </select>
+          </label>
+          <label class="inline">切块策略
+            <select id="chatStrategySelect">
+              <option value="heading" selected>heading</option>
+              <option value="fixed">fixed</option>
+            </select>
+          </label>
+          <label class="inline">Top K
+            <select id="topKSelect">
+              <option value="3">3</option>
+              <option value="5" selected>5</option>
+              <option value="8">8</option>
+            </select>
+          </label>
+        </div>
+        <div class="chips">
+          <span class="chip" onclick="fillQuestion('请求一直查数据库和缓存里都不存在的非法 ID 怎么办？')">布隆过滤器防穿透</span>
+          <span class="chip" onclick="fillQuestion('InnoDB MVCC 的 ReadView 在 RC 和 RR 下有什么区别？')">MVCC ReadView</span>
+          <span class="chip" onclick="fillQuestion('异步任务失败怎么做指数退避重试和 DLQ 死信重放？')">退避重试与死信队列</span>
+          <span class="chip" onclick="fillQuestion('Spring @Transactional 为什么在同类自调用时会失效？')">Spring 事务失效</span>
+        </div>
+        <textarea id="questionInput" placeholder="输入你的技术问题，例如：布隆过滤器如何防止缓存穿透？"></textarea>
+        <div class="row" style="margin-top: 10px;">
+          <button class="btn btn-primary" id="askBtn" onclick="askQuestion()">发送提问</button>
+          <span class="muted" id="chatMeta"></span>
+        </div>
+        <div id="chatToast" class="toast"></div>
+        <div id="chatResult" style="display: none;">
+          <div class="answer-box" id="answerText"></div>
+          <h3 style="font-size: 14px; margin: 16px 0 6px;">引用来源片段</h3>
+          <div id="citationsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Eval -->
+    <section id="tab-eval" class="panel">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <div>
+            <h2 style="margin: 0;">检索与切块策略自动化消融评测</h2>
+            <div class="muted">基于 6 篇示例后端技术文档与 18 道带黄金出处的测试题，在隔离内存索引中实测对比 4 组策略。</div>
+          </div>
+          <button class="btn btn-primary" id="evalBtn" onclick="runEval()">一键运行评测基准</button>
+        </div>
+        <div id="evalToast" class="toast"></div>
+        <div id="evalSummary" class="muted" style="margin-bottom: 10px;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>策略组合</th>
+                <th>分块数</th>
+                <th>Recall@3</th>
+                <th>Recall@5</th>
+                <th>MRR</th>
+                <th>KeywordHit@3</th>
+                <th>MRR 对比</th>
+                <th>平均耗时</th>
+              </tr>
+            </thead>
+            <tbody id="evalTableBody">
+              <tr><td colspan="8" class="muted">点击右上角“一键运行评测基准”查看实测对比结果</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll('nav.tabs button');
+    tabs.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabs.forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('section.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    function showToast(id, msg, isErr = false) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.className = 'toast ' + (isErr ? 'err' : 'show');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? iso : d.toLocaleTimeString('zh-CN', { hour12: false });
+    }
+
+    function tenant() {
+      return document.getElementById('tenantInput').value.trim() || 'default';
+    }
+
+    async function loadHealth() {
+      const jEl = document.getElementById('javaStatus');
+      const pEl = document.getElementById('pyStatus');
+      const cEl = document.getElementById('chunkCountPill');
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        jEl.textContent = 'Java Gateway: ' + data.status;
+        jEl.className = 'pill ' + (data.status === 'UP' ? 'up' : 'down');
+        const py = data.pythonEngine || {};
+        pEl.textContent = 'Python Engine: ' + (py.status || 'DOWN');
+        pEl.className = 'pill ' + (py.status === 'UP' ? 'up' : 'down');
+        cEl.textContent = 'Chunks: ' + (py.chunks ?? '-');
+      } catch {
+        jEl.textContent = 'Java Gateway: DOWN';
+        jEl.className = 'pill down';
+      }
+    }
+
+    async function loadDocs() {
+      try {
+        const res = await fetch('/api/documents?tenantId=' + encodeURIComponent(tenant()));
+        const docs = await res.json();
+        const body = document.getElementById('docsTableBody');
+        if (!docs.length) {
+          body.innerHTML = '<tr><td colspan="8" class="muted">当前租户暂无文档，可上传文件或点击“一键导入 6 篇示例后端文档”。</td></tr>';
+          return;
+        }
+        body.innerHTML = docs.map(d => `
+          <tr>
+            <td><strong>${escapeHtml(d.filename)}</strong></td>
+            <td>${escapeHtml(d.tenantId)}</td>
+            <td><code class="mono">${escapeHtml((d.contentSha256 || '').slice(0, 12))}...</code></td>
+            <td><code class="mono">${escapeHtml(d.chunkStrategy)}</code></td>
+            <td>${d.chunkCount}</td>
+            <td><span class="badge badge-${escapeHtml(d.status)}">${escapeHtml(d.status)}</span></td>
+            <td>${formatTime(d.updatedAt)}</td>
+            <td><button class="btn btn-danger" onclick="deleteDoc('${escapeHtml(d.id)}')">删除</button></td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        showToast('docToast', '加载文档失败: ' + e.message, true);
+      }
+    }
+
+    async function loadTasks() {
+      try {
+        const res = await fetch('/api/tasks?tenantId=' + encodeURIComponent(tenant()));
+        const tasks = await res.json();
+        const body = document.getElementById('tasksTableBody');
+        if (!tasks.length) {
+          body.innerHTML = '<tr><td colspan="7" class="muted">暂无异步任务记录</td></tr>';
+          return;
+        }
+        body.innerHTML = tasks.map(t => {
+          const canReplay = t.status === 'DEAD_LETTER' || t.status === 'RETRY_WAITING';
+          const timing = (t.parseMs != null || t.indexMs != null)
+            ? `${t.parseMs ?? 0}ms / ${t.indexMs ?? 0}ms` : '-';
+          return `
+          <tr>
+            <td><strong>${escapeHtml(t.filename)}</strong></td>
+            <td>${escapeHtml(t.tenantId)}</td>
+            <td><span class="badge badge-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span></td>
+            <td>${t.retryCount} / ${t.maxRetries}</td>
+            <td>${timing}</td>
+            <td style="max-width: 260px; color: #991b1b; font-size: 12px;">${escapeHtml(t.errorMessage || '-')}</td>
+            <td>${canReplay ? `<button class="btn btn-warn" onclick="replayTask('${escapeHtml(t.id)}')">重放任务</button>` : '<span class="muted">-</span>'}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        showToast('taskToast', '加载任务失败: ' + e.message, true);
+      }
+    }
+
+    async function uploadFile() {
+      const fileInput = document.getElementById('fileInput');
+      if (!fileInput.files.length) {
+        showToast('docToast', '请先选择要上传的文档文件', true);
+        return;
+      }
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+      fd.append('tenantId', tenant());
+      fd.append('chunkStrategy', document.getElementById('strategySelect').value);
+      try {
+        const res = await fetch('/api/documents', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || '上传失败');
+        showToast('docToast', (data.deduplicated ? '[幂等去重] ' : '[已入队] ') + data.message);
+        fileInput.value = '';
+        refreshAll();
+      } catch (e) {
+        showToast('docToast', e.message, true);
+      }
+    }
+
+    async function seedSample() {
+      const strat = document.getElementById('strategySelect').value;
+      try {
+        const res = await fetch(`/api/documents/seed-sample?tenantId=${encodeURIComponent(tenant())}&chunkStrategy=${encodeURIComponent(strat)}`, { method: 'POST' });
+        const list = await res.json();
+        if (!res.ok) throw new Error(list.message || '导入失败');
+        const created = list.filter(x => !x.deduplicated).length;
+        const skipped = list.length - created;
+        showToast('docToast', `示例知识库处理完成：新入队 ${created} 篇，SHA-256 幂等跳过 ${skipped} 篇。请等待状态变为 READY 后提问。`);
+        refreshAll();
+      } catch (e) {
+        showToast('docToast', e.message, true);
+      }
+    }
+
+    async function deleteDoc(docId) {
+      try {
+        const res = await fetch('/api/documents/' + encodeURIComponent(docId), { method: 'DELETE' });
+        if (!res.ok) throw new Error('删除失败');
+        showToast('docToast', '已删除文档及相关向量索引');
+        refreshAll();
+      } catch (e) {
+        showToast('docToast', e.message, true);
+      }
+    }
+
+    async function replayTask(taskId) {
+      try {
+        const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/replay`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || '重放失败');
+        showToast('taskToast', `任务 ${taskId.slice(0,8)} 已重置为 PENDING 并重新入队`);
+        loadTasks();
+      } catch (e) {
+        showToast('taskToast', e.message, true);
+      }
+    }
+
+    function fillQuestion(text) {
+      document.getElementById('questionInput').value = text;
+    }
+
+    async function askQuestion() {
+      const question = document.getElementById('questionInput').value.trim();
+      if (!question) {
+        showToast('chatToast', '请输入问题', true);
+        return;
+      }
+      const btn = document.getElementById('askBtn');
+      btn.disabled = true;
+      showToast('chatToast', '正在检索并生成回答...');
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenantId: tenant(),
+            question,
+            retrievalMode: document.getElementById('retrievalModeSelect').value,
+            chunkStrategy: document.getElementById('chatStrategySelect').value,
+            topK: Number(document.getElementById('topKSelect').value)
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || '问答失败');
+        document.getElementById('chatToast').className = 'toast';
+        document.getElementById('chatResult').style.display = 'block';
+        document.getElementById('answerText').textContent = data.answer;
+        document.getElementById('chatMeta').textContent =
+          `模式: ${data.answerMode} · 检索: ${data.retrievalMode} · 缓存命中: ${data.cacheHit ? 'YES ⚡' : 'NO'} · 总耗时: ${data.totalLatencyMs} ms (检索 ${data.retrievalMs} ms)`;
+        const cList = document.getElementById('citationsList');
+        if (!data.citations || !data.citations.length) {
+          cList.innerHTML = '<div class="muted">无匹配引用片段</div>';
+        } else {
+          cList.innerHTML = data.citations.map(c => `
+            <div class="citation-card">
+              <div class="citation-head">
+                <span>[${c.index}] ${escapeHtml(c.filename)}</span>
+                <span class="muted">score: ${c.score} (BM25: ${c.bm25Score}, Vec: ${c.vectorScore})</span>
+              </div>
+              <div class="citation-meta">章节：${escapeHtml(c.sectionPath)}</div>
+              <div class="citation-snippet">${escapeHtml(c.snippet)}</div>
+            </div>
+          `).join('');
+        }
+      } catch (e) {
+        showToast('chatToast', e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runEval() {
+      const btn = document.getElementById('evalBtn');
+      btn.disabled = true;
+      showToast('evalToast', '正在内存隔离索引中执行 4 组策略消融评测，请稍候...');
+      try {
+        const res = await fetch('/api/eval/run', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || '评测失败');
+        document.getElementById('evalToast').className = 'toast';
+        document.getElementById('evalSummary').textContent =
+          `实测规模：${data.corpusDocs} 篇示例文档 / ${data.datasetSize} 道黄金标注测试题`;
+        document.getElementById('evalTableBody').innerHTML = (data.results || []).map(r => `
+          <tr>
+            <td><strong>${escapeHtml(r.label)}</strong></td>
+            <td>${r.chunkCount}</td>
+            <td>${(r.recallAt3 * 100).toFixed(2)}%</td>
+            <td>${(r.recallAt5 * 100).toFixed(2)}%</td>
+            <td><strong>${r.mrr.toFixed(4)}</strong></td>
+            <td>${(r.keywordHitAt3 * 100).toFixed(2)}%</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width:${Math.round(r.mrr * 100)}%"></div></div></td>
+            <td>${r.avgLatencyMs.toFixed(2)} ms</td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        showToast('evalToast', e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function refreshAll() {
+      loadHealth();
+      loadDocs();
+      loadTasks();
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 2500);
+  </script>
+</body>
+</html>

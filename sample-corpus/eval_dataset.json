@@ -1,0 +1,128 @@
+[
+  {
+    "id": "q01",
+    "question": "请求一直查数据库和缓存里都不存在的非法 ID，把 MySQL 打垮了怎么办？",
+    "expected_doc": "01_redis_caching.md",
+    "expected_section_keywords": ["缓存穿透", "布隆过滤器"],
+    "expected_answer_keywords": ["布隆过滤器", "空对象"]
+  },
+  {
+    "id": "q02",
+    "question": "热点商品秒杀 key 过期瞬间并发极高，怎么用逻辑过期避免阻塞和延迟毛刺？",
+    "expected_doc": "01_redis_caching.md",
+    "expected_section_keywords": ["缓存击穿", "逻辑过期"],
+    "expected_answer_keywords": ["expireAt", "异步"]
+  },
+  {
+    "id": "q03",
+    "question": "Cache-Aside 策略先更新数据库再删缓存为什么还会有脏数据，延迟双删怎么缓解？",
+    "expected_doc": "01_redis_caching.md",
+    "expected_section_keywords": ["Cache-Aside", "双写一致性"],
+    "expected_answer_keywords": ["延迟双删", "Binlog"]
+  },
+  {
+    "id": "q04",
+    "question": "MySQL 联合索引 (a, b, c) 为什么跳过最左列直接查 b 不能命中索引，遇到范围查询会怎样？",
+    "expected_doc": "02_mysql_innodb_locks.md",
+    "expected_section_keywords": ["最左前缀"],
+    "expected_answer_keywords": ["等值", "范围"]
+  },
+  {
+    "id": "q05",
+    "question": "解释 InnoDB MVCC 的 ReadView 在 RC 和 RR 隔离级别下有什么区别？",
+    "expected_doc": "02_mysql_innodb_locks.md",
+    "expected_section_keywords": ["MVCC", "ReadView"],
+    "expected_answer_keywords": ["每次", "第一次"]
+  },
+  {
+    "id": "q06",
+    "question": "临键锁 Next-Key Lock 怎么解决幻读，唯一索引等值查询时会发生什么退化？",
+    "expected_doc": "02_mysql_innodb_locks.md",
+    "expected_section_keywords": ["临键锁", "间隙锁"],
+    "expected_answer_keywords": ["记录锁", "Gap Lock"]
+  },
+  {
+    "id": "q07",
+    "question": "G1 垃圾收集器里的 Region 和 Remembered Set 分别解决什么问题？",
+    "expected_doc": "03_jvm_gc_tuning.md",
+    "expected_section_keywords": ["G1", "Remembered Set"],
+    "expected_answer_keywords": ["跨代引用", "Mixed GC"]
+  },
+  {
+    "id": "q08",
+    "question": "ZGC 为什么能做到亚毫秒级极低停顿，染色指针和读屏障是什么作用？",
+    "expected_doc": "03_jvm_gc_tuning.md",
+    "expected_section_keywords": ["ZGC", "染色指针", "读屏障"],
+    "expected_answer_keywords": ["并发", "自愈"]
+  },
+  {
+    "id": "q09",
+    "question": "线上出现内存溢出 OOM 后怎么用 jstat、jstack 和 MAT 定位泄漏根因？",
+    "expected_doc": "03_jvm_gc_tuning.md",
+    "expected_section_keywords": ["OOM", "排查"],
+    "expected_answer_keywords": ["HeapDumpOnOutOfMemoryError", "MAT"]
+  },
+  {
+    "id": "q10",
+    "question": "怎么防止更新数据库和发 MQ 消息之间丢数据，本地消息表 Outbox 模式怎么做？",
+    "expected_doc": "04_mq_idempotency_dlq.md",
+    "expected_section_keywords": ["本地消息表", "可靠投递"],
+    "expected_answer_keywords": ["同一个本地数据库事务", "Confirm"]
+  },
+  {
+    "id": "q11",
+    "question": "消息队列重复投递时，消费端如何通过数据库唯一索引和状态机实现幂等？",
+    "expected_doc": "04_mq_idempotency_dlq.md",
+    "expected_section_keywords": ["幂等"],
+    "expected_answer_keywords": ["唯一索引", "状态机"]
+  },
+  {
+    "id": "q12",
+    "question": "异步任务失败后怎么做指数退避重试，超过最大次数进入 DLQ 死信队列后怎么重放？",
+    "expected_doc": "04_mq_idempotency_dlq.md",
+    "expected_section_keywords": ["指数退避", "死信队列"],
+    "expected_answer_keywords": ["RETRY_WAITING", "DEAD_LETTER"]
+  },
+  {
+    "id": "q13",
+    "question": "漏桶算法和令牌桶算法在面对短时突发流量时有什么差异？",
+    "expected_doc": "05_distributed_rate_limit.md",
+    "expected_section_keywords": ["漏桶", "令牌桶"],
+    "expected_answer_keywords": ["恒定", "突发"]
+  },
+  {
+    "id": "q14",
+    "question": "多实例集群下怎么用 Redis 和 Lua 实现原子分布式限流并防止时钟漂移？",
+    "expected_doc": "05_distributed_rate_limit.md",
+    "expected_section_keywords": ["Redis + Lua", "令牌桶"],
+    "expected_answer_keywords": ["Lua", "TIME"]
+  },
+  {
+    "id": "q15",
+    "question": "服务熔断降级 Closed、Open、Half-Open 三种状态之间怎么切换？",
+    "expected_doc": "05_distributed_rate_limit.md",
+    "expected_section_keywords": ["熔断降级", "三态机"],
+    "expected_answer_keywords": ["Half-Open", "探测"]
+  },
+  {
+    "id": "q16",
+    "question": "Spring @Transactional 注解在同类内部自调用和捕获受检异常时为什么会失效？",
+    "expected_doc": "06_spring_transactions.md",
+    "expected_section_keywords": ["失效场景"],
+    "expected_answer_keywords": ["代理对象", "rollbackFor"]
+  },
+  {
+    "id": "q17",
+    "question": "Spring 事务传播机制里 REQUIRES_NEW 和 NESTED 分别适合什么场景？",
+    "expected_doc": "06_spring_transactions.md",
+    "expected_section_keywords": ["传播机制"],
+    "expected_answer_keywords": ["挂起", "Savepoint"]
+  },
+  {
+    "id": "q18",
+    "question": "为什么不能在数据库事务里直接发远程 HTTP 请求或投递 MQ，afterCommit 怎么避免竞态？",
+    "expected_doc": "06_spring_transactions.md",
+    "expected_section_keywords": ["长事务", "避坑"],
+    "expected_answer_keywords": ["afterCommit", "连接池"]
+  }
+]

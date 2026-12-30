@@ -1,0 +1,84 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: fluxrag
+      MYSQL_USER: fluxrag
+      MYSQL_PASSWORD: fluxrag_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  python-engine:
+    build:
+      context: .
+      dockerfile: rag-engine-python/Dockerfile
+    environment:
+      RAG_ENGINE_PORT: "8001"
+      RAG_INDEX_DB: /app/data/rag_index.db
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.deepseek.com/v1}"
+      LLM_MODEL: "${LLM_MODEL:-deepseek-chat}"
+    ports:
+      - "8001:8001"
+    volumes:
+      - shared_uploads:/app/uploads
+      - py_index:/app/data
+
+  java-gateway:
+    build:
+      context: .
+      dockerfile: rag-gateway-java/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      python-engine:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MYSQL_URL: jdbc:mysql://mysql:3306/fluxrag?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      PYTHON_ENGINE_URL: http://python-engine:8001
+      SAMPLE_CORPUS_DIR: /app/sample-corpus
+    ports:
+      - "8080:8080"
+    volumes:
+      - shared_uploads:/app/data/uploads
+
+volumes:
+  mysql_data:
+  shared_uploads:
+  py_index:

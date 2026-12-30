@@ -1,0 +1,29 @@
+spring:
+  autoconfigure:
+    exclude: []
+  datasource:
+    url: ${MYSQL_URL:jdbc:mysql://mysql:3306/fluxrag?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${MYSQL_USER:fluxrag}
+    password: ${MYSQL_PASSWORD:fluxrag_pass}
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+  h2:
+    console:
+      enabled: false
+
+fluxrag:
+  queue:
+    type: rabbitmq
+  cache:
+    type: redis
+  python-engine:
+    base-url: ${PYTHON_ENGINE_URL:http://python-engine:8001}
+  sample-corpus-dir: ${SAMPLE_CORPUS_DIR:/app/sample-corpus}
